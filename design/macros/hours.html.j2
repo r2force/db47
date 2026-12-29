@@ -11,3 +11,16 @@
   </ul>
 {% endfor %}
 {%- endmacro %}
+
+{% macro holiday_calendar(calendar) -%}
+<section aria-labelledby="holiday-calendar-title">
+  <h2 id="holiday-calendar-title">Праздничные и нерабочие дни</h2>
+  <p>В эти дни библиотека закрыта независимо от обычного графика. Даты указаны по производственному календарю Республики Башкортостан на {{ calendar.year }} год; новогодний период начинается 31 декабря 2026 года.</p>
+  <ul data-holiday-calendar>
+    {% for holiday in calendar.days -%}
+    <li><b>{{ holiday.dates }}</b> — {{ holiday.label }}</li>
+    {% endfor -%}
+  </ul>
+  <p><a href="{{ calendar.source }}" target="_blank" rel="noreferrer">Производственный календарь Республики Башкортостан на {{ calendar.year }} год</a></p>
+</section>
+{%- endmacro %}

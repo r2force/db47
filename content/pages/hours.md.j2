@@ -10,8 +10,9 @@ metadata:
   - Информация о работе
   - Режим работы
 seo:
-  description: Летний и зимний графики работы модельной детской библиотеки №47, выходные дни и санитарный день.
+  description: Летний и зимний графики работы модельной детской библиотеки №47, выходные, санитарный день и праздничные нерабочие дни Башкортостана.
 ---
 
-{% from 'macros/hours.html.j2' import schedule %}
+{% from 'macros/hours.html.j2' import schedule, holiday_calendar %}
 {{ schedule(data.hours) }}
+{{ holiday_calendar(data.holidays) }}
