@@ -1,6 +1,6 @@
 {% from 'macros/library.html.j2' import pet, live_status, section_title %}
 {% from 'macros/hours.html.j2' import schedule %}
-<section id="hours" class="home-section home-hours" data-hours='{{ data.hours|tojson }}'>
+<section id="hours" class="home-section home-hours" data-hours='{{ data.hours|tojson }}' data-holidays='{{ data.holidays.days|tojson }}'>
   <div class="container">
     {{ section_title('режим работы', 'Когда к нам приходить') }}
     <div class="hours-grid">

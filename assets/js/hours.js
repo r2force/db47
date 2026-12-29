@@ -12,12 +12,24 @@ function ufaNow() {
   return new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute));
 }
 
+function dateKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+export function holidayFor(date, holidays = []) {
+  const key = dateKey(date);
+  return holidays.find(holiday => key >= holiday.start && key <= holiday.end);
+}
+
 function seasonOf(date, seasons) {
   const monthAndDay = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
   return monthAndDay >= seasons.summer.start && monthAndDay < seasons.winter.start ? 'summer' : 'winter';
 }
 
-function openingHours(date, seasons) {
+export function openingHours(date, seasons, holidays = []) {
+  const holiday = holidayFor(date, holidays);
+  if (holiday) return { holiday };
+
   const weekday = date.getUTCDay();
   const season = seasons[seasonOf(date, seasons)];
   const nextWeek = new Date(date.getTime() + 7 * dayLength);
@@ -25,21 +37,25 @@ function openingHours(date, seasons) {
   return { hours: season.shifts.find(shift => shift.days.includes(weekday))?.hours };
 }
 
-function statusAt(now, seasons) {
-  const { hours } = openingHours(now, seasons);
+export function statusAt(now, seasons, holidays = []) {
+  const { hours, holiday } = openingHours(now, seasons, holidays);
   const hour = now.getUTCHours();
   if (hours && hour >= hours[0] && hour < hours[1]) return { open: true, text: `Открыто до ${hours[1]}:00` };
   if (hours && hour < hours[0]) return { open: false, text: `Закрыто · откроемся сегодня в ${hours[0]}:00` };
 
-  for (let offset = 1; offset <= 7; offset++) {
+  // The New Year holiday range is longer than one week.
+  for (let offset = 1; offset <= 31; offset++) {
     const next = new Date(now.getTime() + offset * dayLength);
-    const { hours: nextHours } = openingHours(next, seasons);
+    const { hours: nextHours } = openingHours(next, seasons, holidays);
     if (nextHours) {
-      const day = offset === 1 ? 'завтра' : nextWeekdays[next.getUTCDay()];
-      return { open: false, text: `Закрыто · откроемся ${day} в ${nextHours[0]}:00` };
+      const day = offset === 1 ? 'завтра'
+        : offset <= 7 ? nextWeekdays[next.getUTCDay()]
+        : `в ${next.getUTCDate()}.${next.getUTCMonth() + 1}`;
+      const prefix = holiday ? 'Праздничный день' : 'Закрыто';
+      return { open: false, holiday, text: `${prefix} · откроемся ${day} в ${nextHours[0]}:00` };
     }
   }
-  return { open: false, text: 'Закрыто' };
+  return { open: false, holiday, text: holiday ? 'Праздничный день' : 'Закрыто' };
 }
 
 function weekOf(now) {
@@ -47,8 +63,8 @@ function weekOf(now) {
   return Array.from({ length: 7 }, (_, i) => new Date(monday + i * dayLength));
 }
 
-function dayCard(date, today, seasons) {
-  const { hours, cleaning } = openingHours(date, seasons);
+function dayCard(date, today, seasons, holidays) {
+  const { hours, cleaning, holiday } = openingHours(date, seasons, holidays);
   const card = document.createElement('div');
   card.className = 'sticker week-day';
   card.toggleAttribute('data-open', Boolean(hours));
@@ -59,14 +75,21 @@ function dayCard(date, today, seasons) {
   const schedule = document.createElement('span');
   weekday.textContent = weekdays[date.getUTCDay()];
   number.textContent = date.getUTCDate();
-  schedule.textContent = hours ? hours.join('–') : cleaning ? '🧽 санитар.' : '😴 вых.';
-  if (!hours) schedule.setAttribute('aria-label', cleaning ? 'Санитарный день' : 'Выходной');
+  if (holiday) {
+    schedule.textContent = '🎉 праздник.';
+    schedule.setAttribute('aria-label', `Праздничный день: ${holiday.label}`);
+    card.setAttribute('title', holiday.label);
+  } else {
+    schedule.textContent = hours ? hours.join('–') : cleaning ? '🧽 санитар.' : '😴 вых.';
+    if (!hours) schedule.setAttribute('aria-label', cleaning ? 'Санитарный день' : 'Выходной');
+  }
   card.append(weekday, number, schedule);
   return card;
 }
 
 export function mountHours(root) {
   const seasons = JSON.parse(root.dataset.hours);
+  const holidays = JSON.parse(root.dataset.holidays || '[]');
   const badges = [...document.querySelectorAll('[data-live-status]')];
   const week = root.querySelector('[data-week]');
   const heading = root.querySelector('[data-hours-heading]');
@@ -92,19 +115,19 @@ export function mountHours(root) {
 
   function update() {
     const now = ufaNow();
-    const status = statusAt(now, seasons);
+    const status = statusAt(now, seasons, holidays);
     for (const badge of badges) {
       badge.toggleAttribute('data-open', status.open);
       badge.querySelector('[data-status-text]').textContent = status.text;
     }
-    heading.textContent = status.open ? 'Мы открыты!' : 'Мы отдыхаем…';
+    heading.textContent = status.open ? 'Мы открыты!' : status.holiday ? 'Праздничный день' : 'Мы отдыхаем…';
     open.hidden = !status.open;
     closed.hidden = status.open;
 
     const newDay = now.toISOString().slice(0, 10);
     if (newDay !== day) {
       day = newDay;
-      week.replaceChildren(...weekOf(now).map(date => dayCard(date, date.toISOString().startsWith(day), seasons)));
+      week.replaceChildren(...weekOf(now).map(date => dayCard(date, date.toISOString().startsWith(day), seasons, holidays)));
       week.hidden = false;
       showSeason(selectedSeason ?? seasonOf(now, seasons));
     }

@@ -169,7 +169,7 @@ def new_publications(root, published, expected, source_home):
     return news
 
 
-def verify_site_details(home, contacts, hours, hours_url, library, seasons):
+def verify_site_details(home, contacts, hours, hours_url, library, seasons, holidays):
     for page in (home, contacts):
         verify_email_reveal(page, library["email"])
         details = page.find(".//dl[@class='contact-details']")
@@ -193,6 +193,16 @@ def verify_site_details(home, contacts, hours, hours_url, library, seasons):
             items = page.findall(f".//main//ul[@data-schedule='{name}']/li")
             if [text(item).removeprefix("🧽 ") for item in items] != expected:
                 raise ValueError(f"Missing current library hours for {name}")
+
+    expected_holidays = [
+        f"{holiday['dates']} — {holiday['label']}" for holiday in holidays["days"]
+    ]
+    holiday_items = hours.findall(".//main//ul[@data-holiday-calendar]/li")
+    if not expected_holidays or [text(item) for item in holiday_items] != expected_holidays:
+        raise ValueError("Missing current holiday calendar")
+    home_hours = home.find(".//section[@data-hours]")
+    if home_hours is None or json.loads(home_hours.get("data-holidays", "[]")) != holidays["days"]:
+        raise ValueError("Home page does not receive the current holiday calendar")
 
 
 def csv_rows(path):
@@ -272,8 +282,9 @@ def verify(root: Path, archive: ZipFile, output: Path, source_override: Path | N
     home = parse(targets['home'].read_bytes())
     library = yaml.safe_load((root / "data/library.yml").read_text(encoding="utf-8"))
     seasons = yaml.safe_load((root / "data/hours.yml").read_text(encoding="utf-8"))
+    holidays = yaml.safe_load((root / "data/holidays.yml").read_text(encoding="utf-8"))
     verify_site_details(home, parse(targets["contacts"].read_bytes()), parse(targets["hours"].read_bytes()),
-                        published_pages["hours"]["url"], library, seasons)
+                        published_pages["hours"]["url"], library, seasons, holidays)
     rendered_menu = home.find('.//details[@id="site-directory"]/nav/ul')
     original_menu = next(node for node in source_docs[source_home].iter("ul") if "mnu_mainmenu" in classes(node))
     spring_index = published_pages['pavlov-spring']['url']
