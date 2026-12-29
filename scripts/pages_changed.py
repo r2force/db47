@@ -1,4 +1,4 @@
-"""Сравнить локальный и опубликованный манифесты GitHub Pages."""
+"""Сравнить локальный и опубликованный манифесты сайта."""
 
 import json
 import os
@@ -26,7 +26,7 @@ def main():
                     deployed = json.load(response)
                 changed = deployed.get("files") != local["files"]
             except (URLError, OSError, ValueError, AttributeError):
-                print("Опубликованный манифест недоступен, будет выполнена публикация.")
+                print("Опубликованный манифест недоступен, будет создана сборка архива.")
     with Path(os.environ["GITHUB_OUTPUT"]).open(
         "a", encoding="utf-8", newline="\n"
     ) as file:

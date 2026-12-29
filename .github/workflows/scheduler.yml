@@ -1,15 +1,13 @@
-name: Публикации по расписанию
+name: Сборка сайта по расписанию
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
-  publish:
+  build:
     uses: ./.github/workflows/deploy.yml
     with:
       scheduled: true

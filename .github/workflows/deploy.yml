@@ -1,4 +1,5 @@
-name: Публикация сайта
+name: Сборка сайта
+
 on:
   push:
     branches: [main]
@@ -11,18 +12,14 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: github-pages
+  group: site-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.compare.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,27 +35,21 @@ jobs:
           PYTHON: python
         run: bash migration/tools/check_site.sh
       - id: compare
+        name: Compare with the published manifest
         env:
           AFCMS_SCHEDULED: ${{ inputs.scheduled || false }}
           AFCMS_MANIFEST_PATH: ${{ steps.build.outputs.manifest_path }}
         run: python scripts/pages_changed.py
       - if: steps.compare.outputs.changed == 'true'
-        uses: actions/configure-pages@v5
-      - if: steps.compare.outputs.changed == 'true'
-        uses: actions/upload-pages-artifact@v3
+        name: Upload site archive
+        uses: actions/upload-artifact@v4
         with:
+          name: site-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.build.outputs.output_dir }}
-  deploy:
-    needs: build
-    if: needs.build.outputs.changed == 'true'
-    runs-on: ubuntu-latest
-    # No job environment on purpose: the github-pages environment has a
-    # deployment branch policy that only allows main, which is changed in
-    # repository settings rather than in code. Deployments are restricted by
-    # the workflow trigger instead (push to main or workflow_dispatch).
-    steps:
-      - id: pages
-        uses: actions/deploy-pages@v4
-      - name: Report the published URL
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+      - if: steps.compare.outputs.changed == 'true'
+        name: Report the archive
         run: |
-          echo "Опубликовано: ${{ steps.pages.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "ZIP-архив сайта доступен в Artifacts этого запуска: site-${{ github.run_id }}-${{ github.run_attempt }}." >> "$GITHUB_STEP_SUMMARY"
